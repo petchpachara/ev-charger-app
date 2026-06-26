@@ -1,0 +1,24 @@
+{
+  "name": "ev-charging-network",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@9.1.0",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "test:unit": "turbo run test -- --run",
+    "test:int": "turbo run test:int -- --run",
+    "test:coverage": "turbo run test -- --coverage --run",
+    "lint": "turbo run lint"
+  },
+  "devDependencies": {
+    "eslint": "8.57.0",
+    "prettier": "3.2.5",
+    "tsx": "4.7.2",
+    "turbo": "2.0.3"
+  },
+  "dependencies": {
+    "@prisma/client": "5.12.1",
+    "prisma": "5.12.1"
+  }
+}

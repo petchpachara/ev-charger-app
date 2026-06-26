@@ -1,0 +1,429 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["multiSchema", "postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  schemas    = ["auth", "booking", "charging", "monitoring", "pricing", "public", "station"]
+  extensions = [postgis]
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────────────
+
+enum UserStatus {
+  ACTIVE
+  LOCKED
+  DISABLED
+
+  @@schema("auth")
+}
+
+enum RoleName {
+  EV_OWNER
+  STATION_OPERATOR
+
+  @@schema("auth")
+}
+
+enum OutboxEventStatus {
+  PENDING
+  DISPATCHED
+  FAILED
+
+  @@schema("public")
+}
+
+// ─── Auth Schema ─────────────────────────────────────────────────────────────
+
+model User {
+  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email            String?    @unique
+  phone            String?    @unique @db.VarChar(20)
+  passwordHash     String
+  displayName      String?    @db.VarChar(120)
+  status           UserStatus @default(ACTIVE)
+  failedLoginCount Int        @default(0)
+  lockedUntil      DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  userRoles        UserRole[]
+  refreshTokens    RefreshToken[]
+  operatorStations OperatorStation[]
+
+  @@schema("auth")
+}
+
+model Role {
+  id   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name RoleName @unique
+
+  userRoles UserRole[]
+
+  @@schema("auth")
+}
+
+model UserRole {
+  userId String @db.Uuid
+  roleId String @db.Uuid
+
+  user User @relation(fields: [userId], references: [id])
+  role Role @relation(fields: [roleId], references: [id])
+
+  @@id([userId, roleId])
+  @@schema("auth")
+}
+
+model OperatorStation {
+  id        String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String @db.Uuid
+  stationId String @db.Uuid
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@schema("auth")
+}
+
+model RefreshToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@schema("auth")
+}
+
+// ─── Public Schema (shared infrastructure) ───────────────────────────────────
+
+model OutboxEvent {
+  id           String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  eventName    String            @db.VarChar(120)
+  payload      Json
+  status       OutboxEventStatus @default(PENDING)
+  attempts     Int               @default(0)
+  createdAt    DateTime          @default(now())
+  dispatchedAt DateTime?
+
+  @@index([status, createdAt])
+  @@schema("public")
+}
+
+// ─── Station Schema Enums ────────────────────────────────────────────────────
+
+enum ConnectorType {
+  AC_TYPE_2
+  DC_CCS2
+  DC_CHADEMO
+
+  @@schema("station")
+}
+
+enum PricingTier {
+  AC_STANDARD
+  DC_FAST
+  DC_ULTRA
+
+  @@schema("station")
+}
+
+enum ConnectorStatus {
+  AVAILABLE
+  OCCUPIED
+  RESERVED
+  MAINTENANCE
+  OFFLINE
+  FAULTED
+
+  @@schema("station")
+}
+
+// ─── Station Schema Models ───────────────────────────────────────────────────
+
+model Station {
+  id                  String                               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                String                               @db.VarChar(200)
+  location            Unsupported("geometry(Point,4326)")?
+  latitude            Float
+  longitude           Float
+  address             String?
+  operatingHoursStart String?                              @db.VarChar(5) // HH:MM format
+  operatingHoursEnd   String?                              @db.VarChar(5) // HH:MM format
+  facilities          String[]
+  isActive            Boolean                              @default(true)
+  operatorId          String                               @db.Uuid
+  createdAt           DateTime                             @default(now())
+  updatedAt           DateTime                             @updatedAt
+
+  connectors   Connector[]
+  stationZones StationZone[]
+
+  @@index([isActive])
+  @@schema("station")
+}
+
+model Connector {
+  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  stationId       String          @db.Uuid
+  connectorType   ConnectorType
+  powerKw         Float
+  pricingTier     PricingTier
+  status          ConnectorStatus @default(AVAILABLE)
+  ocppConnectorId Int?
+  chargePointId   String?         @db.VarChar(100)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  station Station @relation(fields: [stationId], references: [id])
+
+  @@index([stationId])
+  @@index([status])
+  @@index([chargePointId, ocppConnectorId])
+  @@schema("station")
+}
+
+model Zone {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String   @unique @db.VarChar(120)
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  stationZones StationZone[]
+
+  @@schema("station")
+}
+
+model StationZone {
+  stationId String @db.Uuid
+  zoneId    String @db.Uuid
+
+  station Station @relation(fields: [stationId], references: [id])
+  zone    Zone    @relation(fields: [zoneId], references: [id])
+
+  @@id([stationId, zoneId])
+  @@schema("station")
+}
+
+
+// ─── Booking Schema Enums ────────────────────────────────────────────────────
+
+enum BookingStatus {
+  CONFIRMED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+  CANCELLED_NO_SHOW
+
+  @@schema("booking")
+}
+
+enum WaitlistStatus {
+  WAITING
+  NOTIFIED
+  EXPIRED
+  CONVERTED
+
+  @@schema("booking")
+}
+
+// ─── Booking Schema Models ───────────────────────────────────────────────────
+
+model Booking {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String        @db.Uuid
+  connectorId     String        @db.Uuid
+  stationId       String        @db.Uuid
+  startTime       DateTime
+  endTime         DateTime
+  status          BookingStatus @default(CONFIRMED)
+  gracePeriodEnd  DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([userId, status])
+  @@index([connectorId, startTime, endTime])
+  @@index([status, gracePeriodEnd])
+  @@schema("booking")
+}
+
+model WaitlistEntry {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String          @db.Uuid
+  stationId     String          @db.Uuid
+  connectorType ConnectorType?
+  position      Int
+  status        WaitlistStatus  @default(WAITING)
+  notifiedAt    DateTime?
+  expiresAt     DateTime?
+  createdAt     DateTime        @default(now())
+
+  @@index([stationId, status, position])
+  @@schema("booking")
+}
+
+
+// ─── Charging Schema Enums ───────────────────────────────────────────────────
+
+enum SessionStatus {
+  STARTING
+  CHARGING
+  COMPLETING
+  COMPLETED
+  FAILED
+  IDLE
+
+  @@schema("charging")
+}
+
+enum TargetMode {
+  FULL
+  TARGET_KWH
+  TARGET_MINUTES
+
+  @@schema("charging")
+}
+
+// ─── Charging Schema Models ──────────────────────────────────────────────────
+
+model ChargingSession {
+  id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String        @db.Uuid
+  connectorId       String        @db.Uuid
+  stationId         String        @db.Uuid
+  bookingId         String?       @db.Uuid
+  status            SessionStatus @default(STARTING)
+  startTime         DateTime?
+  endTime           DateTime?
+  meterStart        Float?
+  meterEnd          Float?
+  currentKwh        Float         @default(0)
+  currentPower      Float         @default(0)
+  targetMode        TargetMode?
+  targetValue       Float?
+  idleStartTime     DateTime?
+  idleFeePerMinute  Float         @default(5.0)
+  totalIdleFee      Float         @default(0)
+  ocppTransactionId Int?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([userId, status])
+  @@index([connectorId, status])
+  @@index([status])
+  @@schema("charging")
+}
+
+
+// ─── Pricing Schema Enums ────────────────────────────────────────────────────
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+
+  @@schema("pricing")
+}
+
+// ─── Pricing Schema Models ───────────────────────────────────────────────────
+
+model PricingConfig {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  connectorType    String   @db.VarChar(50)
+  pricingTier      String   @db.VarChar(50)
+  peakRatePerKwh   Float
+  offPeakRatePerKwh Float
+  peakHoursStart   String   @db.VarChar(5) // HH:MM
+  peakHoursEnd     String   @db.VarChar(5) // HH:MM
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([pricingTier, isActive])
+  @@schema("pricing")
+}
+
+model Payment {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String        @db.Uuid
+  sessionId   String        @db.Uuid
+  amount      Float
+  energyCost  Float
+  idleFee     Float
+  status      PaymentStatus @default(PENDING)
+  providerRef String?       @db.VarChar(200)
+  paidAt      DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  invoices Invoice[]
+
+  @@index([userId, createdAt])
+  @@index([status])
+  @@schema("pricing")
+}
+
+model Invoice {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  paymentId       String   @db.Uuid
+  userId          String   @db.Uuid
+  invoiceNumber   String   @unique @db.VarChar(30)
+  energyKwh       Float
+  durationMinutes Float
+  ratePerKwh      Float
+  energyCost      Float
+  idleFee         Float
+  totalAmount     Float
+  issuedAt        DateTime @default(now())
+  createdAt       DateTime @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id])
+
+  @@index([userId, issuedAt])
+  @@schema("pricing")
+}
+
+
+// ─── Monitoring Schema Enums ─────────────────────────────────────────────────
+
+enum AlertType {
+  OFFLINE
+  FAULTED
+  ERROR
+
+  @@schema("monitoring")
+}
+
+enum AlertStatus {
+  ACTIVE
+  ACKNOWLEDGED
+  RESOLVED
+
+  @@schema("monitoring")
+}
+
+// ─── Monitoring Schema Models ────────────────────────────────────────────────
+
+model Alert {
+  id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  stationId      String      @db.Uuid
+  connectorId    String      @db.Uuid
+  operatorId     String      @db.Uuid
+  type           AlertType
+  message        String
+  status         AlertStatus @default(ACTIVE)
+  acknowledgedAt DateTime?
+  resolvedAt     DateTime?
+  createdAt      DateTime    @default(now())
+
+  @@index([operatorId, status])
+  @@index([stationId, createdAt])
+  @@schema("monitoring")
+}

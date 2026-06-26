@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Turbo
+.turbo/
+
+# Coverage
+coverage/
+
+# Prisma
+prisma/*.db
+
+# Docker volumes
+postgres-data/
+
+# Logs
+*.log
+logs/
+
+# AI-DLC artifacts (specs are summarized in docs/) + Kiro steering
+.aidlc/
+.kiro/
+
+# Local notes / non-source files
+note.txt
+*.pdf
