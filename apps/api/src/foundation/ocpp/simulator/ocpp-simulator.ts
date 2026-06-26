@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
-import WebSocket from 'ws';
+import { WebSocket } from 'ws';
 import { v4 as uuid } from 'uuid';
 import { FoundationConfigService } from '../../config';
 import {

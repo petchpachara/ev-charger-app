@@ -48,10 +48,14 @@ export class OcppGateway implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     this.wss = new WebSocketServer({
       port: OCPP_PORT,
-      path: OCPP_PATH,
     });
 
     this.wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
+      // Only accept connections under the OCPP path: /ocpp/{chargePointId}
+      if (!(req.url || '').startsWith(`${OCPP_PATH}/`)) {
+        ws.close(1008, 'Invalid OCPP path');
+        return;
+      }
       this.handleConnection(ws, req);
     });
 

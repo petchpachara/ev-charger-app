@@ -43,7 +43,7 @@ export class DiscoveryService {
              ST_Distance(s.location::geography, ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)::geography) as "distanceMeters"
       FROM station."Station" s
       WHERE s."isActive" = true
-        AND ST_DWithin(s.location::geography, ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)::geography, ${radius})
+        AND ST_DWithin(s.location::geography, ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)::geography, ${radius}::float8)
       ORDER BY "distanceMeters" ASC
       LIMIT ${limit}
     `;

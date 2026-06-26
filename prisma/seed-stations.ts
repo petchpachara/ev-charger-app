@@ -200,7 +200,7 @@ async function main(): Promise<void> {
             gen_random_uuid(),
             ${stationId}::uuid,
             ${connector.connectorType}::"station"."ConnectorType",
-            ${connector.powerKw},
+            ${connector.powerKw}::float8,
             ${connector.pricingTier}::"station"."PricingTier",
             'AVAILABLE'::"station"."ConnectorStatus",
             ${connector.ocppConnectorId},
