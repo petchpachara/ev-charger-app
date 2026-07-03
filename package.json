@@ -12,14 +12,14 @@
     "lint": "turbo run lint"
   },
   "devDependencies": {
-    "eslint": "8.57.0",
-    "prettier": "3.2.5",
-    "tsx": "4.7.2",
-    "turbo": "2.10.0"
+    "eslint": "10.6.0",
+    "prettier": "3.9.4",
+    "tsx": "4.23.0",
+    "turbo": "2.10.3"
   },
   "dependencies": {
-    "@prisma/client": "5.12.1",
-    "prisma": "5.12.1"
+    "@prisma/client": "7.8.0",
+    "prisma": "7.8.0"
   },
   "pnpm": {
     "overrides": {
