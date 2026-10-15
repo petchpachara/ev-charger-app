@@ -67,6 +67,6 @@
     "tsx": "4.7.2",
     "typescript": "5.4.5",
     "unplugin-swc": "1.5.9",
-    "vitest": "3.2.6"
+    "vitest": "5.0.0"
   }
 }
